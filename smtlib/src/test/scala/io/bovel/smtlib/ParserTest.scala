@@ -169,14 +169,164 @@ class ParserTest extends munit.FunSuite:
       )
     do intercept[Smt2Error](parse(script))
 
+  test("a datatype declares each constructor and each selector once"):
+    // The second `f` replaced the first, so `(f (A 5))` was any integer (issue 146).
+    for script <- List(
+        "(declare-datatype D ((A (f Int)) (B (f Int))))",
+        "(declare-datatype D ((A (f Int) (f Bool))))",
+        "(declare-datatype D ((A) (A (f Int))))",
+        "(declare-datatypes ((D 0) (E 0)) (((A)) ((B (f Int)) (C (f Int)))))",
+        "(declare-datatype D (par (T) ((A (f T)) (B (f T)))))",
+        "(declare-datatypes ((D 1) (E 0)) ((par (T) ((A (f T)))) ((B (g Int)) (C (g Int)))))"
+      )
+    do intercept[Smt2Error](parse(script))
+    val e = intercept[Smt2Error](parse("(declare-datatype D ((A (f Int)) (B (f Int))))"))
+    assertEquals(e.getMessage, "f: a selector declared twice in the datatype D")
+
+  test("a named term defines its name, from where it is named on"):
+    // SMT-LIB 2.6, section 4.1.6: the command is read as a define-fun per named subterm, in post-order, then the
+    // command. A name below the top of an assertion was dropped, and its uses were unknown (issue 239).
+    val script = parse("""(declare-const x Int)(declare-const y Int)
+      (assert (! (< (! (+ x y) :named s) (* 2 s)) :named B))
+      (check-sat-assuming (B))""")
+    assertEquals( // `B` is the name of the assertion, which `AssertNamed` carries
+      script.commands.collect { case Command.DefineFun(n, Nil, sort, _) => (n, sort) },
+      List(("s", Sort.Int))
+    )
+    assert(script.commands.exists { case Command.AssertNamed("B", _) => true; case _ => false })
+    parse("(declare-const p Bool)(assert (and (! p :named q) q))(assert (not q))")
+    // A term below `let`s takes the bindings it mentions along, as z3, cvc5 and Yices2's fuzzer read it.
+    val inLet =
+      parse("(declare-const x Int)(assert (let ((y x) (z 3)) (let ((w (+ y 1))) (> (! (+ w 1) :named t) 0))))")
+    inLet.commands.collectFirst { case Command.DefineFun("t", Nil, Sort.Int, body) => body } match
+      case Some(Term.Let(List(("y", _)), Term.Let(List(("w", _)), _))) => ()
+      case other => fail(s"not the bindings y, then w: $other")
+    for script <- List(
+        "(declare-const x Int)(define-fun g ((y Int)) Bool (> (! (+ y 1) :named t) 0))", // a parameter: no value
+        "(declare-const x Int)(assert (> (! (+ x 1) :named t) (! (+ x 2) :named t)))", // twice
+        "(declare-const t Int)(assert (> (! 1 :named t) 0))" // not fresh
+      )
+    do intercept[Smt2Error](parse(script))
+    // A name goes with its level, as a definition does.
+    parse("(declare-const x Int)(push 1)(assert (> (! (+ x 1) :named t) 0))(pop 1)(declare-const t Bool)")
+
+  test("divisible is the remainder of a division by a positive numeral"):
+    // `((_ divisible n) t)` could not be typed (issue 241).
+    val script = parse("(declare-const x Int)(assert ((_ divisible 3) (+ x 1)))")
+    assert(
+      script.commands.exists {
+        case Command.Assert(Formula.Eq(List(Term.ArithApp(ArithOp.Mod, List(_, Term.Numeral(n))), Term.Numeral(z)))) =>
+          n == 3 && z == 0
+        case _ => false
+      },
+      script.commands
+    )
+    intercept[Smt2Error](parse("(declare-const x Int)(assert ((_ divisible 0) x))"))
+
+  test("a symbol is declared once"):
+    // The second `a` replaced the first: `A` was left with the constructor of `B`, and two of its values
+    // could not differ (issue 230).
+    for script <- List(
+        "(declare-datatype A ((a (f Int))))(declare-datatype B ((a)))",
+        "(declare-datatypes ((A 0) (B 0)) (((a (f Int))) ((a))))",
+        "(declare-datatypes ((D 0) (E 0)) (((A (f Int))) ((B (f Int)))))",
+        "(declare-datatype D ((A (B Int)) (B (A Int))))",
+        "(declare-datatypes ((L 1) (M 1)) ((par (X) ((a (f X)))) (par (Y) ((a)))))",
+        "(declare-datatype L (par (X) ((a (f X)))))(declare-datatype B ((a)))",
+        "(declare-datatype B ((a)))(declare-datatype L (par (X) ((a (f X)))))",
+        "(declare-datatypes ((L 1) (B 0)) ((par (X) ((a (f X)))) ((a))))",
+        "(declare-fun a () Int)(declare-datatype A ((a)))",
+        "(declare-datatype A ((a (f Int))))(declare-fun f (A) Int)",
+        "(declare-datatype A ((a)))(define-fun a () Int 1)",
+        "(define-fun a () Int 1)(declare-datatype A ((a)))",
+        "(declare-fun g () Int)(declare-fun g () Bool)",
+        "(declare-const g Int)(declare-const g Int)",
+        "(declare-fun g () Int)(define-fun g () Int 2)",
+        "(define-fun g () Int 2)(declare-const g Int)",
+        "(define-fun g () Int 1)(define-fun g () Int 2)",
+        // Global declarations stay over a `reset-assertions`.
+        "(set-option :global-declarations true)(declare-const g Int)(reset-assertions)(declare-const g Int)"
+      )
+    do intercept[Smt2Error](parse(script))
+    val e = intercept[Smt2Error](parse("(declare-datatype A ((a (f Int))))(declare-datatype B ((a)))"))
+    assertEquals(e.getMessage, "a: a symbol declared twice")
+    // A popped symbol is free again, and so is every symbol after a `reset-assertions` (issue 246).
+    parse("(declare-const g Int)(reset-assertions)(declare-const g Bool)")
+    parse("(push 1)(declare-datatype A ((a)))(pop 1)(declare-datatype B ((a)))(declare-const x B)")
+    parse("(push 1)(declare-const g Int)(pop 1)(declare-const g Bool)")
+
+  test("a sort is declared once"):
+    // The second `A` replaced the first, and a script with no assertion was unsat (issue 176).
+    val par = "(par (T) ((a (x T))))"
+    for script <- List(
+        "(declare-datatypes ((A 0) (A 0)) (((a)) ((b))))",
+        "(declare-datatype A ((a)))(declare-datatype A ((b)))",
+        "(declare-sort A 0)(declare-datatype A ((a)))",
+        "(declare-datatype A ((a)))(declare-sort A 0)",
+        "(declare-sort A 0)(declare-sort A 1)",
+        "(define-sort A () Int)(declare-datatype A ((a)))",
+        "(declare-sort A 0)(define-sort A () Int)",
+        "(define-sort A () Int)(define-sort A () Bool)",
+        s"(declare-datatypes ((A 1) (A 0)) ($par ((b))))",
+        s"(declare-datatypes ((A 1) (A 1)) ($par (par (T) ((b (y T))))))",
+        s"(declare-datatype A $par)(declare-datatype A ((b)))",
+        s"(declare-datatype A $par)(declare-sort A 0)",
+        s"(declare-sort A 0)(declare-datatype A $par)",
+        // Global declarations stay over a `reset-assertions`, and their names with them.
+        "(set-option :global-declarations true)(declare-datatype A ((a)))(reset-assertions)(declare-datatype A ((b)))"
+      )
+    do intercept[Smt2Error](parse(script))
+    val e = intercept[Smt2Error](parse("(declare-datatypes ((A 0) (A 0)) (((a)) ((b))))"))
+    assertEquals(e.getMessage, "A: a sort declared twice")
+    // A popped name is free again, and so is the name of a theory's sort in a logic without the theory.
+    parse("(push 1)(declare-sort A 0)(pop 1)(declare-datatype A ((a)))")
+    parse("(declare-datatype A ((a)))(reset-assertions)(declare-datatype A ((b)))") // issue 246
+    parse("(set-logic QF_UF)(declare-sort Int 0)(declare-const x Int)")
+    // A datatype's parameter may be named like a sort of the script (issue 152).
+    parse("(declare-sort A 0)(declare-datatype L (par (A) ((nil) (cons (hd A) (tl (L A))))))")
+    parse(s"(declare-datatypes ((A 1) (B 0)) ($par ((b (y (A Int))))))(declare-const z B)")
+
+  test("a datatype is well-founded"):
+    // No constructor of these can be applied first: they have no value, and SMT-LIB excludes them (issue 147).
+    val box = "(declare-datatype Box (par (X) ((box (unbox X)))))"
+    for script <- List(
+        "(declare-datatype T ())",
+        "(declare-datatype T ((c (f T))))",
+        "(declare-datatype T ((c (n Int) (f T)) (d (g T))))",
+        "(declare-datatypes ((A 0) (B 0)) (((a (x B))) ((b (y A)))))",
+        "(declare-datatypes ((T 0)) (((c (f (Array Int T))))))",
+        "(declare-datatype T ((c (f (Array T Int)))))",
+        s"$box (declare-datatype T ((c (f (Box T)))))",
+        "(declare-datatypes ((A 0) (B 0) (Box 1)) (((a (x B))) ((b (y A))) (par (X) ((box (unbox X))))))",
+        // A parametric datatype is read where it is instantiated, and refused there.
+        "(declare-datatype L (par (X) ((cons (head X) (tail (L X)))))) (declare-const x (L Int))",
+        s"$box (declare-datatype W (par (X) ((w (u (Box (W X))))))) (declare-const x (W Int))",
+        "(declare-datatype Opt (par (X) ((none) (some (val X)))))" +
+          "(declare-datatype L (par (X) ((cons (head X) (tail (L X))))))" +
+          "(assert (= (as none (Opt (L Int))) (as none (Opt (L Int)))))"
+      )
+    do
+      val e = intercept[Smt2Error](parse(script))
+      assert(e.getMessage.contains("is not well-founded"), e.getMessage)
+    // A value through a later member of the group, through an instance, and under an array.
+    parse("(declare-datatypes ((A 0) (B 0)) (((a (x B))) ((b (y A)) (e))))")
+    parse("""
+      (declare-datatype List (par (X) ((nil) (cons (head X) (tail (List X))))))
+      (declare-datatype Tree ((node (children (List Tree)))))
+      (declare-datatype Rose (par (X) ((rose (label X) (subtrees (List (Rose X)))))))
+      (declare-const r (Rose Tree))
+      """)
+    parse("(declare-datatype T ((c (f (Array Int T))) (leaf)))")
+    parse("(declare-sort U 0) (declare-datatype T ((c (u U) (s String) (b (_ BitVec 8)) (r Real))))")
+
   test("the datatypes a field may mention"):
     parse("""
       (declare-sort U 0) (declare-sort B 1)
       (declare-datatype R ((n) (m (next R))))
-      (declare-datatypes ((A 0) (C 0)) (((a (c C))) ((e) (d (a A)))))
+      (declare-datatypes ((A 0) (C 0)) (((a (c C))) ((e) (d (back A)))))
       (declare-datatypes ((L 1)) ((par (T) ((nil) (cons (head T) (tail (L T)))))))
       (declare-datatype F ((f (l (L F)) (u U) (b (B Int)) (arr (Array Int U)))))
-      (declare-datatypes ((M 1) (N 0)) ((par (T) ((m1 (v T) (o N)))) ((n1 (w (M Int))))))
+      (declare-datatypes ((M 1) (N 0)) ((par (T) ((m1 (v T) (o N)))) ((n0) (n1 (w (M Int))))))
       (declare-datatype Unused ((s (t String))))
       (declare-const x (L Int)) (declare-const y (M Bool)) (declare-const z (B U))
       """)
