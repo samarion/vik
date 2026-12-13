@@ -149,7 +149,7 @@ def script3 : SProblem where
   sortOf := [1, 1, 1, 0, 0, 2, 0, 0]
   asserts := [4, 7]
   datatypes := []
-  defs := [⟨1, [2], [.num 0, .const 2, .lt [0, 1]], 2⟩]
+  defs := [{ sym := 1, params := [2], nodes := [.num 0, .const 2, .lt [0, 1]], root := 2, sortOf := [1, 1, 0] }]
 
 def problem3 : Problem :=
   { problem with

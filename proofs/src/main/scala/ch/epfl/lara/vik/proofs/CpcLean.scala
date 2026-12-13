@@ -145,7 +145,7 @@ object CpcLean:
 
     /** The definitions: parameters, body nodes and root, by symbol. */
     private val defs = items(field("defs")).map {
-      case Lst(Vector(f, ps, ns, r)) => num(f) -> (ints(ps), items(ns).map(node), num(r))
+      case Lst(Vector(f, ps, ns, r, _*)) => num(f) -> (ints(ps), items(ns).map(node), num(r))
       case d => throw Malformed(s"not a definition: ${d.toString.take(100)}")
     }.toMap
 

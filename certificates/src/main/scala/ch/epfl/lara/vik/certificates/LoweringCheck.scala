@@ -1265,16 +1265,17 @@ final class LoweringCheck:
     // the node each step of the walk of the body ends at.
     private type Macro = (List[(String, Sort)], Sort, s2.Term | s2.Formula)
     private final case class Def(sym: Int, params: List[Int], size: Int, visits: List[Int], text: String)
-    private val defs = ArrayBuffer.empty[Def | Null]
+    private val defs = ArrayBuffer.empty[Def]
+    private var named = 0 // the definitions named so far, each its symbols' names
     private val defIds = java.util.IdentityHashMap[Macro, Int]()
 
+    // A definition comes after those its body uses: `Trace.check` requires it (`SProblem.defsOk`).
     private def definition(name: String, m: Macro): Def =
       if defIds.containsKey(m) then defs(defIds.get(m)).nn
       else
         val (params, result, body) = m
-        val k = defs.length
-        defs += null
-        defIds.put(m, k)
+        val k = named
+        named += 1
         val sym = decl(s"define-fun $k $name", Sort.fun(params.map(_._2), result))
         val ps = params.map((p, s) => decl(s"define-fun $k $name $p", s))
         val tb = Table()
@@ -1284,8 +1285,15 @@ final class LoweringCheck:
         val root = body match
           case t: s2.Term => termNode(t, ctx)
           case f: s2.Formula => formulaNode(f, ctx)
-        val d = Def(sym, ps, tb.nodes.length, tb.visits.toList, s"⟨$sym, ${list(ps)}, ${list(tb.nodes)}, $root⟩")
-        defs(k) = d
+        val d = Def(
+          sym,
+          ps,
+          tb.nodes.length,
+          tb.visits.toList,
+          s"⟨$sym, ${list(ps)}, ${list(tb.nodes)}, $root, ${list(tb.sortOf)}⟩"
+        )
+        defIds.put(m, defs.length)
+        defs += d
         d
 
     private def call(name: String, args: List[s2.Term], ctx: Ctx): Int =
@@ -1443,7 +1451,7 @@ final class LoweringCheck:
         values.toList,
         asserts,
         datatypes,
-        defs.toList.map(_.nn.text),
+        defs.toList.map(_.text),
         insts.toList,
         reasons
       )

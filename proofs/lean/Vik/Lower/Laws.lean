@@ -27,8 +27,8 @@ structure SortsSpec (SP : SProblem) : Prop where
   dt : ∀ d cs, (d, cs) ∈ SP.datatypes → d < SP.sig.sorts.length ∧ SP.sig.sorts[d]? = some .user ∧
     ∀ C T Ss, (C, T, Ss) ∈ cs → C < SP.sig.decls.length ∧ T < SP.sig.decls.length ∧
       ∀ S ∈ Ss, S < SP.sig.decls.length
-  /-- Every datatype has a ground constructor term. -/
-  inhabited : SP.dtInhabited = true
+  /-- The script is one the term model covers. -/
+  model : SP.modelOk = true
 
 theorem sortsOk_spec (h : SP.sortsOk = true) : SortsSpec SP := by
   simp only [SProblem.sortsOk, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h

@@ -92,7 +92,7 @@ object Cpc:
 
     /** The definitions: symbol, parameters, body nodes and root. */
     private val defs = items(field("script", "defs")).map {
-      case Lst(Vector(f, ps, ns, r)) => (int(f), ints(ps), items(ns), int(r))
+      case Lst(Vector(f, ps, ns, r, _*)) => (int(f), ints(ps), items(ns), int(r))
       case d => throw Malformed(s"not a definition: ${d.toString.take(100)}")
     }
 

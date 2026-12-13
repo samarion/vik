@@ -113,7 +113,7 @@ neither is proved here yet:
   vacuously. The datatypes are where that can fail. Take
   `(declare-datatype S ((cons (hd Int) (tl S))))` with a constant of `S`: the
   datatype has no ground term, so the laws leave `S` empty while the constant
-  is in it. `Trace.check` rejects such scripts (`SProblem.dtInhabited`): every
+  is in it. `Trace.check` rejects such scripts (`SProblem.inhabitedOk`): every
   datatype must have a ground constructor term, as SMT-LIB requires.
 
 A term model of the laws (the ground constructor terms as the datatypes'

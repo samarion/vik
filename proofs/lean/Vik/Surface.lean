@@ -765,6 +765,8 @@ structure SDef where
   params : List Nat
   nodes : List SNode
   root : Nat
+  /-- The sorts of the body's nodes. -/
+  sortOf : List Nat := []
   deriving DecidableEq, Repr
 
 /-- Node `n` with each child `c` replaced by `m c`. -/

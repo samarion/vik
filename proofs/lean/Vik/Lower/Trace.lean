@@ -1535,17 +1535,114 @@ def SProblem.inhabitedStep (inh : List Bool) : List Bool :=
 def SProblem.inhabited : List Bool :=
   Nat.repeat SP.inhabitedStep SP.sig.sorts.length (List.replicate SP.sig.sorts.length false)
 
-/-- Whether every datatype has a ground constructor term, as SMT-LIB requires
-    of a datatype declaration: without one, the datatype laws (`exhaust`,
-    `expand`, `smaller`) leave its domain empty while a constant of it is in
-    it, so no model satisfies them and an unsat answer would hold vacuously.
-    The parser rejects such datatypes (`Parser.wellFounded`); this makes the
-    check not depend on it. -/
-def SProblem.dtInhabited : Bool :=
-  SP.datatypes.all fun (d, _) => SP.inhabited.getD d false
+/-- Whether every sort is inhabited: in particular every datatype has a ground
+    constructor term, as SMT-LIB requires of a datatype declaration. Without
+    one, the datatype laws (`exhaust`, `expand`, `smaller`) leave its domain
+    empty while a constant of it is in it, so no model satisfies them and an
+    unsat answer would hold vacuously. The parser rejects such datatypes
+    (`Parser.wellFounded`); this makes the check not depend on it. -/
+def SProblem.inhabitedOk : Bool :=
+  (List.range SP.sig.sorts.length).all fun s => SP.inhabited.getD s false
 
-/-- Whether the surface sorts refer to declared sorts only, and its datatypes
-    are inhabited. -/
+/-- Whether sort `s` is a function sort. -/
+def SProblem.isFn (s : Nat) : Bool :=
+  match SP.sig.sorts[s]? with
+  | some (.fn _ _) => true
+  | _ => false
+
+/-- Whether function sorts are only the sorts of symbols: never an argument
+    or a result, an array's index or element (so neither a datatype field). -/
+def SProblem.fnSortsOk : Bool :=
+  SP.sig.sorts.all fun so =>
+    match so with
+    | .fn as r => as.all (!SP.isFn ·) && !SP.isFn r
+    | .array i e => !SP.isFn i && !SP.isFn e
+    | _ => true
+
+/-- The symbols of the datatypes: their constructors, testers and selectors. -/
+def SProblem.dtSyms : List Nat :=
+  SP.datatypes.flatMap fun dc => dc.2.flatMap fun c => c.1 :: c.2.1 :: c.2.2
+
+/-- Whether the datatypes are distinct sorts, their symbols distinct, with
+    the sorts SMT-LIB gives them: a constructor from its fields to the
+    datatype, a tester from the datatype to Bool, a selector from the datatype
+    to its field. -/
+def SProblem.dtSymsOk : Bool :=
+  nodupB (SP.datatypes.map (·.1)) && nodupB SP.dtSyms &&
+  SP.datatypes.all fun (d, cs) => cs.all fun (C, T, Ss) =>
+    (match SP.sig.decls[C]? with
+      | some s =>
+        if Ss.isEmpty then s == d
+        else
+          match SP.sig.sorts[s]? with
+          | some (.fn as r) => r == d && as.length == Ss.length
+          | _ => false
+      | none => false) &&
+    (match SP.sig.decls[T]? with
+      | some s =>
+        match SP.sig.sorts[s]? with
+        | some (.fn [d'] b) => d' == d && SP.sig.is b .bool
+        | _ => false
+      | none => false) &&
+    (List.range Ss.length).all fun i =>
+      match Ss[i]? with
+      | some S =>
+        match SP.sig.decls[S]? with
+        | some s =>
+          match SP.sig.sorts[s]? with
+          | some (.fn [d'] a) => d' == d && (SP.fnArgs C)[i]? == some a
+          | _ => false
+        | none => false
+      | none => false
+
+/-- The symbols of the constants of a definition's body. -/
+def _root_.Vik.Surf.SDef.consts (d : SDef) : List Nat :=
+  d.nodes.filterMap fun n =>
+    match n with
+    | .const k => some k
+    | _ => none
+
+/-- Whether definition `d`, the `j`-th, is an equation a model can satisfy:
+    its body well-formed and well-sorted, of the result sort of its symbol,
+    whose parameters are its arguments; its nodes of function sorts are
+    constants, used only as the function of an application; and it uses only
+    the definitions before it. -/
+def SProblem.defOk (j : Nat) (d : SDef) : Bool :=
+  let res := d.sortOf.getD d.root 0
+  Surf.wellFormed d.nodes && Surf.typed SP.sig d.nodes d.sortOf && d.root < d.nodes.length &&
+    !SP.isFn res &&
+    (match SP.sig.decls[d.sym]? with
+      | some s =>
+        if d.params.isEmpty then s == res
+        else SP.sig.sorts[s]? == some (.fn (d.params.map fun p => SP.sig.decls.getD p 0) res)
+      | none => false) &&
+    d.params.all (fun p => p < SP.sig.decls.length && !SP.isFn (SP.sig.decls.getD p 0)) &&
+    (List.range d.nodes.length).all (fun b =>
+      match d.nodes[b]? with
+      | some n =>
+        (match n with
+          | .const _ => true
+          | _ => !SP.isFn (d.sortOf.getD b 0)) &&
+        (match n with
+          | .app _ args => args.all fun a => !SP.isFn (d.sortOf.getD a 0)
+          | _ => n.children.all fun c => !SP.isFn (d.sortOf.getD c 0))
+      | none => false) &&
+    d.consts.all fun k => !((SP.defs.drop j).any (·.sym == k))
+
+/-- Whether the definitions are distinct symbols, none a datatype's, each an
+    equation a model can satisfy (`defOk`). -/
+def SProblem.defsOk : Bool :=
+  nodupB (SP.defs.map (·.sym)) && SP.defs.all (fun d => !SP.dtSyms.contains d.sym) &&
+    (List.range SP.defs.length).all fun j =>
+      match SP.defs[j]? with
+      | some d => SP.defOk j d
+      | none => false
+
+/-- What the term model of the laws needs of a script (`laws_model`). -/
+def SProblem.modelOk : Bool := SP.inhabitedOk && SP.fnSortsOk && SP.dtSymsOk && SP.defsOk
+
+/-- Whether the surface sorts refer to declared sorts only, and the script is
+    one the term model covers (`modelOk`). -/
 def SProblem.sortsOk : Bool :=
   let n := SP.sig.sorts.length
   SP.sig.sorts.all (fun s =>
@@ -1557,7 +1654,7 @@ def SProblem.sortsOk : Bool :=
   (SP.datatypes.all fun (d, cs) =>
     d < n && SP.sig.sorts[d]? == some .user && cs.all fun (C, T, Ss) =>
       C < SP.sig.decls.length && T < SP.sig.decls.length && Ss.all (· < SP.sig.decls.length)) &&
-  SP.dtInhabited
+  SP.modelOk
 
 /-- Whether the lowered signature extends the surface one: its sorts lowered,
     then the sorts of stores; its symbols, then the minted ones. -/
