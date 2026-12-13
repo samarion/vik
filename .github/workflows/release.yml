@@ -1,0 +1,126 @@
+# Publishes VIK to Maven Central under ch.epfl.lara, through the Central Portal: the five library modules
+# (vik, vik-certificates, vik-smtlib, vik-egraph, vik-cdclt and vik-lia), each on the JVM, Scala.js and Scala Native.
+#
+# Triggered manually from the Actions UI (or `gh workflow run release.yml -f version=v0.1.0`), on the branch or
+# commit to release (usually `main`), which must have passed CI. Given a version vX.Y.Z, it:
+#   1. Signs and publishes that version to Maven Central. sbt-dynver reads the version from the tag vX.Y.Z, which
+#      the workflow first creates, annotated, on the current commit in the runner's checkout.
+#   2. Pushes the tag.
+#   3. Creates a GitHub release for that tag, with notes generated from the pull requests merged since the
+#      previous release.
+# The tag and the release come only after the publication, so a GitHub release is always on Maven Central too.
+#
+# A run can be repeated after a failure: a tag already on the commit, a release that exists and a version that is
+# already on Maven Central are each left as they are.
+#
+# Needs, in the `release` environment of the repository, the same four secrets as ScalaZ3's release workflow:
+# - PGP_SECRET (the secret key that signs the artifacts, `gpg --armor --export-secret-keys <fingerprint>`, or its
+#   base64 encoding) and PGP_PASSPHRASE,
+# - SONATYPE_USERNAME and SONATYPE_PASSWORD (a user token of the Central Portal, for an account that can publish
+#   to ch.epfl.lara).
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, with a leading v (e.g. v0.1.0)"
+        required: true
+
+permissions:
+  contents: write # to push the tag and create the release
+  actions: read # to find the commit's CI run
+
+# Never two publications at once
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release ${{ inputs.version }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    environment: release
+    env:
+      TAG: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the tags: sbt-dynver reads the version from them, and a previous run may have pushed this one
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17 # the oldest JDK supported, as in CI
+          cache: sbt
+      - uses: sbt/setup-sbt@v1
+      - name: Check the version and the commit
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The version must look like vX.Y.Z (got '$TAG')"
+            exit 1
+          fi
+          # A tag of a previous run must be on this commit
+          if git rev-parse -q --verify "refs/tags/$TAG" > /dev/null; then
+            tagged=$(git rev-list -n 1 "$TAG")
+            if [ "$tagged" != "$(git rev-parse HEAD)" ]; then
+              echo "::error::Tag $TAG already exists, on another commit ($tagged)"
+              exit 1
+            fi
+          fi
+          # The tests ran in CI, on every platform: what is published is what CI tested
+          passed=$(gh run list --workflow ci.yml --commit "$(git rev-parse HEAD)" --status success --json databaseId --jq length)
+          if [ "$passed" = 0 ]; then
+            echo "::error::CI has not passed on $(git rev-parse HEAD): release a commit whose CI run is green"
+            exit 1
+          fi
+      - name: Tag the commit
+        # In the runner's checkout, before sbt starts, which reads the version from the tag. Pushed once published.
+        run: |
+          if ! git rev-parse -q --verify "refs/tags/$TAG" > /dev/null; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$TAG" -m "VIK ${TAG#v}"
+          fi
+          version=$(sbt --server -batch -no-colors "print version" | tail -n 1 | tr -d '[:space:]')
+          if [ "$version" != "${TAG#v}" ]; then
+            echo "::error::sbt reads the version $version from the tag $TAG"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Check whether the version is already published
+        id: published
+        run: |
+          url="https://repo1.maven.org/maven2/ch/epfl/lara/vik_3/$VERSION/vik_3-$VERSION.pom"
+          if curl -sfI "$url" > /dev/null; then
+            echo "::notice::VIK $VERSION is already on Maven Central, skipping publishing"
+            echo "already=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "already=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Import the signing key
+        if: steps.published.outputs.already == 'false'
+        uses: crazy-max/ghaction-import-gpg@v7
+        with:
+          gpg_private_key: ${{ secrets.PGP_SECRET }}
+          passphrase: ${{ secrets.PGP_PASSPHRASE }}
+      - name: Publish to Maven Central
+        # `publishSignedAll` signs the fifteen rows and stages them in target/sona-staging. `sonaRelease` uploads
+        # them as one deployment and returns once the Portal has published it (state PUBLISHED, or fails on FAILED).
+        if: steps.published.outputs.already == 'false'
+        env:
+          PGP_PASSPHRASE: ${{ secrets.PGP_PASSPHRASE }}
+          SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
+          SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
+        run: |
+          sbt --server -batch "publishSignedAll; sonaRelease"
+          echo "::notice::VIK $VERSION published to Maven Central; search.maven.org can take a while longer to list it"
+      - name: Push the tag and create the GitHub release
+        run: |
+          git push origin "refs/tags/$TAG" # does nothing if a previous run pushed it
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "Release $TAG already exists"
+          else
+            gh release create "$TAG" --title "$VERSION" --generate-notes --verify-tag
+          fi

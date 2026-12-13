@@ -1,6 +1,6 @@
 # Values computed from the model, 2026-09-06, laraserver4
 
-Six findings of the second audit on `get-value` and `get-model` ([issues 45 to 50](https://github.com/mbovel/vik/issues/45)):
+Six findings of the second audit on `get-value` and `get-model` ([issues 45 to 50](https://github.com/epfl-lara/vik/issues/45)):
 `is_int` false and `to_int` printed as `floor!8`, a macro named `ite!1` valued as the lowering's constant,
 bit-vectors inside datatypes and arrays printed as integers, minted names and raw integers as values, a
 function's row on a store missed, a function symbol echoed as its own value. One cause behind most of

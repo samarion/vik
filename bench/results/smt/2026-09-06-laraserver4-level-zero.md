@@ -1,7 +1,7 @@
 # A level-0 unsat kept, the budget honoured, arrays paired under any function, 2026-09-06, laraserver4
 
-Three wrong answers of the second audit ([issue 37](https://github.com/mbovel/vik/issues/37),
-[issue 38](https://github.com/mbovel/vik/issues/38), [issue 39](https://github.com/mbovel/vik/issues/39)):
+Three wrong answers of the second audit ([issue 37](https://github.com/epfl-lara/vik/issues/37),
+[issue 38](https://github.com/epfl-lara/vik/issues/38), [issue 39](https://github.com/epfl-lara/vik/issues/39)):
 a conflict found at decision level 0 was not remembered, so the check-sat after an unsat answered sat; a
 budget spent before the lemma loop let the search run without the array lemmas; two arrays met only as
 the arguments of a function into a non-arithmetic sort were never paired, so extensionality could not

@@ -1,6 +1,6 @@
 # CDCL(T) solver benchmarks
 
-[JMH](https://github.com/openjdk/jmh) benchmarks for `io.bovel.cdclt.Solver`, in [CdcltBench.scala](../../src/main/scala/io/bovel/bench/cdclt/CdcltBench.scala). Pure SAT for now (no theory); theory workloads come with the `vik` module.
+[JMH](https://github.com/openjdk/jmh) benchmarks for `ch.epfl.lara.vik.cdclt.Solver`, in [CdcltBench.scala](../../src/main/scala/ch/epfl/lara/vik/bench/cdclt/CdcltBench.scala). Pure SAT for now (no theory); theory workloads come with the `vik` module.
 
 ## Workloads
 

@@ -1,6 +1,6 @@
 # Declarations scoped by their level, 2026-09-06, laraserver4
 
-The second audit's [issue 40](https://github.com/mbovel/vik/issues/40): a declaration, a definition or a
+The second audit's [issue 40](https://github.com/epfl-lara/vik/issues/40): a declaration, a definition or a
 datatype made inside a level survived the level's `pop`, and a name declared again at another sort kept
 the old symbol's sort, simplex variable and class in the encoder — wrong answers in both directions. The
 parser, the lowerer and the session now undo a level's declarations at its `pop` (unless

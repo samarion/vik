@@ -45,7 +45,7 @@ if [ "$WHO" != others ]; then
   bench/aot.sh "$INSTANCES" 1>&2 || { echo "cold.sh: training the AOT cache failed" >&2; exit 1; }
   # The binary just linked, the newest: a move to another Scala version leaves the old one beside it
   # (target/out/native0.5/scala-<version>), and the first that `find` names can be that one.
-  NATIVE=$(find target/out/native0.5 -path "*/native/io.bovel.vik.run" -type f -printf '%T@ %p\n' 2>/dev/null |
+  NATIVE=$(find target/out/native0.5 -path "*/native/ch.epfl.lara.vik.run" -type f -printf '%T@ %p\n' 2>/dev/null |
     sort -rn | head -1 | cut -d' ' -f2-)
   GRAAL=target/graal/vik
   AOT=target/aot/vik.aot # with the classpath it was trained on: the cache holds for no other
@@ -58,7 +58,7 @@ if [ "$WHO" != others ]; then
 fi
 # The classpath of VIK on the JVM, and of princess and SMTInterpol.
 CP=$(sbt --server --no-colors "print bench/runtimeClasspath" | grep -E "^/" | tail -1)
-java -cp "$CP" io.bovel.vik.run /dev/null >/dev/null 2>&1 ||
+java -cp "$CP" ch.epfl.lara.vik.run /dev/null >/dev/null 2>&1 ||
   { echo "cold.sh: classpath canary failed (CP length ${#CP}: ${CP:0:120})" >&2; exit 1; }
 
 seconds() { # the wall-clock time of one run, and the answers (comma-separated for an incremental script);
@@ -104,10 +104,10 @@ while read -r f _; do
   base=$(basename "$f")
   {
     if [ "$WHO" != others ]; then
-      measure vik-jvm java -cp "$CP" io.bovel.vik.run "$f"
+      measure vik-jvm java -cp "$CP" ch.epfl.lara.vik.run "$f"
       measure vik-native "$NATIVE" "$f"
       measure vik-graal "$GRAAL" "$f"
-      measure vik-jvm-aot java -XX:AOTCache="$AOT" -cp "$AOT_CP" io.bovel.vik.run "$f"
+      measure vik-jvm-aot java -XX:AOTCache="$AOT" -cp "$AOT_CP" ch.epfl.lara.vik.run "$f"
       measure vik-node node "$NODE_RUNNER" "$f"
     fi
     if [ "$WHO" != vik ]; then

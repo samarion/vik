@@ -3,7 +3,7 @@
 The lexer now gives each token its lexical class (SMT-LIB 2.6, 3.1), so it has to tell a numeral from a
 decimal from a symbol. It did that with several passes over the token — `forall(_.isDigit)`, `indexOf('.')`,
 `count(_ == '.')`, two more `forall`s over the halves and a concatenation before `BigInt` — which reads
-poorly ([issue 6](https://github.com/mbovel/vik/issues/6)). A token that opens with a digit is a number,
+poorly ([issue 6](https://github.com/epfl-lara/vik/issues/6)). A token that opens with a digit is a number,
 since a symbol may not, so `java.math.BigDecimal` can read the digits and the point in one pass, and its
 scale says which of the two numbers it is:
 

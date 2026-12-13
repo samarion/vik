@@ -1,7 +1,7 @@
 # The native test run after the store fix, 2026-09-05, laraserver4
 
 The CI job that runs every suite as a GraalVM native image went past its ten minutes from the fix of
-[issue 13](https://github.com/mbovel/vik/issues/13) on, while the JVM suites passed unchanged. The native
+[issue 13](https://github.com/epfl-lara/vik/issues/13) on, while the JVM suites passed unchanged. The native
 run of the corpus, timed locally with a line per test over a second:
 
 | Build | Native run | Tests at the 30 s budget |

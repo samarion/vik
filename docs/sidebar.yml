@@ -1,23 +1,19 @@
 index: index.md
 subsection:
-  - title: Introduction
-    page: index.md
   - title: Getting started
-    page: getting-started.md
-  - title: A tour of the solver
-    page: guide.md
+    page: index.md
+  - title: Tour
+    page: tour.md
   - title: Theories
     index: theories/index.md
     subsection:
       - page: theories/first-order-logic.md
       - page: theories/uninterpreted-functions.md
-      - page: theories/sorts.md
+      - page: theories/datatypes.md
       - page: theories/integers.md
       - page: theories/reals.md
       - page: theories/bit-vectors.md
       - page: theories/arrays.md
-  - title: Non-features
-    page: non-features.md
   - title: Components
     index: components/index.md
     subsection:
@@ -26,5 +22,7 @@ subsection:
       - page: components/lia.md
       - page: components/smtlib.md
       - page: components/vik.md
+  - title: Non-features
+    page: non-features.md
   - title: Evaluation
     page: evaluation.md

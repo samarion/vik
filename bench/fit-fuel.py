@@ -16,7 +16,7 @@ import numpy as np
 from scipy.optimize import nnls
 
 root = pathlib.Path(__file__).resolve().parent.parent
-source = (root / "vik/src/main/scala/io/bovel/vik/Solver.scala").read_text()
+source = (root / "vik/src/main/scala/ch/epfl/lara/vik/Solver.scala").read_text()
 kinds = re.search(r"val kinds: List\[\(String, Long\)\] = List\((.*?)\n  \)", source, re.S).group(1)
 costs = {k: int(v) for k, v in re.findall(r'"([a-z-]+)" -> (\d+)', kinds)}
 costs["lowered"] = int(re.search(r"val loweredCost = (\d+)L", source).group(1))

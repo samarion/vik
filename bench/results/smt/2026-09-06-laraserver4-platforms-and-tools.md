@@ -1,6 +1,6 @@
 # The bench drivers, the corpus tools and the platforms, 2026-09-06, laraserver4
 
-The last eight findings of the second audit ([issues 53 to 60](https://github.com/mbovel/vik/issues/53)).
+The last eight findings of the second audit ([issues 53 to 60](https://github.com/epfl-lara/vik/issues/53)).
 The bench: z3's driver divided by the first divisor only for `(/ a b c)` (princess's too), the replay
 compiler expanded a macro applied to the wrong number of arguments, and carried one logic for a script
 that sets another after `reset`. The corpus tools: the importer stamped a status into a commented-out

@@ -73,7 +73,7 @@ def provenance(rows, solvers, names):
             inside = path.resolve().relative_to(BENCH.parent)
         except ValueError:  # a dry run's directory, outside the repository
             return text
-        return f'<a href="https://github.com/mbovel/vik/blob/main/{inside}">{text}</a>'
+        return f'<a href="https://github.com/epfl-lara/vik/blob/main/{inside}">{text}</a>'
 
     of = {r["solver"]: r for r in rows}
     runs = {}  # run -> version -> the columns' names, in the table's order

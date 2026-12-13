@@ -1,15 +1,15 @@
 val scala3Version = "3.10.1"
 
 // In sbt 2, bare settings are common settings injected into all subprojects.
-organization := "io.bovel"
+organization := "ch.epfl.lara"
 
-// Publishing to Maven Central (through the Sonatype Central Portal): the version comes from the git
-// tag (sbt-dynver: pushing `v0.1.0` publishes 0.1.0), signing and upload are sbt-ci-release in the
-// `publish` job of the CI — see "Releasing" in CONTRIBUTING.md.
-homepage := Some(uri("https://github.com/mbovel/vik"))
+// Publishing to Maven Central (through the Sonatype Central Portal): the version comes from the git tag (sbt-dynver:
+// the tag `v0.1.0` publishes 0.1.0), and the release workflow tags, signs and uploads — see "Releasing" in
+// CONTRIBUTING.md. sbt-ci-release brings sbt-dynver, sbt-pgp and the staging directory; its `ci-release` is unused.
+homepage := Some(uri("https://github.com/epfl-lara/vik"))
 licenses := List(License.Apache2)
 developers := List(Developer("mbovel", "Matthieu Bovel", "matthieu@bovel.net", uri("https://github.com/mbovel")))
-scmInfo := Some(ScmInfo(uri("https://github.com/mbovel/vik"), "scm:git:git@github.com:mbovel/vik.git"))
+scmInfo := Some(ScmInfo(uri("https://github.com/epfl-lara/vik"), "scm:git:git@github.com:epfl-lara/vik.git"))
 versionScheme := Some("early-semver")
 
 // Every JVM test suite runs forked with the same fixed heap on every machine, so the sbt server
@@ -51,6 +51,17 @@ val forkedTests = Seq(
   // The corpus test's wall-clock guard, when the environment raises it (CI: a hard limit, not the budget).
   Test / javaOptions ++= sys.env.get("VIK_CORPUS_BUDGET_MS").map(ms => s"-Dvik.corpus.budgetMs=$ms").toSeq
 )
+
+// The javadoc jar of a JVM row holds the module's API documentation and nothing else. Scaladoc takes `./docs` as the
+// site root unless told otherwise, so every module's jar used to carry a copy of the site, whose links to `api/` lead
+// nowhere there and whose snippets lack the solver. The `-siteroot` below names a directory that does not exist.
+// The site is built by `unidoc` alone, which gives its own `-siteroot`.
+val apiDocsOnly = Seq(Compile / doc / scalacOptions ++= Seq("-siteroot", "no-site"))
+
+// The Scala.js and Scala Native rows publish an empty javadoc jar. Their sources, and so their documentation, are
+// the JVM row's, and Maven Central only asks that the jar be there.
+val emptyJavadoc = Seq(Compile / packageDoc / mappings := Nil)
+
 scalaVersion := scala3Version
 scalacOptions += "-Yexplicit-nulls"
 
@@ -67,37 +78,37 @@ Test / testTopology := TestTopology.subprojectExclusive
 lazy val egraph = projectMatrix
   .in(file("egraph"))
   .settings(
-    name := "egraph",
+    name := "vik-egraph",
     description := "A congruence closure engine with explanations (an e-graph)",
     libraryDependencies += "org.scalameta" %% "munit" % "1.3.6" % Test
   )
-  .jvmPlatform(scalaVersions = Seq(scala3Version), settings = forkedTests)
-  .jsPlatform(scalaVersions = Seq(scala3Version))
-  .nativePlatform(scalaVersions = Seq(scala3Version), settings = nativeTests)
+  .jvmPlatform(scalaVersions = Seq(scala3Version), settings = forkedTests ++ apiDocsOnly)
+  .jsPlatform(scalaVersions = Seq(scala3Version), settings = emptyJavadoc)
+  .nativePlatform(scalaVersions = Seq(scala3Version), settings = nativeTests ++ emptyJavadoc)
 
 // Generates the subprojects `cdclt` (JVM) and `cdcltJS` from the same sources.
 lazy val cdclt = projectMatrix
   .in(file("cdclt"))
   .settings(
-    name := "cdclt",
+    name := "vik-cdclt",
     description := "A CDCL(T) SAT solver: watched literals, first-UIP learning, theories",
     libraryDependencies += "org.scalameta" %% "munit" % "1.3.6" % Test
   )
-  .jvmPlatform(scalaVersions = Seq(scala3Version), settings = forkedTests)
-  .jsPlatform(scalaVersions = Seq(scala3Version))
-  .nativePlatform(scalaVersions = Seq(scala3Version), settings = nativeTests)
+  .jvmPlatform(scalaVersions = Seq(scala3Version), settings = forkedTests ++ apiDocsOnly)
+  .jsPlatform(scalaVersions = Seq(scala3Version), settings = emptyJavadoc)
+  .nativePlatform(scalaVersions = Seq(scala3Version), settings = nativeTests ++ emptyJavadoc)
 
 // Linear integer arithmetic (simplex and branch and bound): subprojects `lia` (JVM) and `liaJS`.
 lazy val lia = projectMatrix
   .in(file("lia"))
   .settings(
-    name := "lia",
+    name := "vik-lia",
     description := "Linear integer arithmetic: simplex, branch and bound in a small-model box",
     libraryDependencies += "org.scalameta" %% "munit" % "1.3.6" % Test
   )
-  .jvmPlatform(scalaVersions = Seq(scala3Version), settings = forkedTests)
-  .jsPlatform(scalaVersions = Seq(scala3Version))
-  .nativePlatform(scalaVersions = Seq(scala3Version), settings = nativeTests)
+  .jvmPlatform(scalaVersions = Seq(scala3Version), settings = forkedTests ++ apiDocsOnly)
+  .jsPlatform(scalaVersions = Seq(scala3Version), settings = emptyJavadoc)
+  .nativePlatform(scalaVersions = Seq(scala3Version), settings = nativeTests ++ emptyJavadoc)
 
 // Terms, formulas and the solver over the theories: subprojects `vik` (JVM), `vikJS` and `vikNative`.
 lazy val vik = projectMatrix
@@ -106,24 +117,38 @@ lazy val vik = projectMatrix
   .settings(
     name := "vik",
     description := "A minimal, readable SMT solver",
-    Compile / mainClass := Some("io.bovel.vik.run"), // the command line, also as a native binary
+    Compile / mainClass := Some("ch.epfl.lara.vik.run"), // the command line, also as a native binary
     libraryDependencies += "org.scalameta" %% "munit" % "1.3.6" % Test
   )
-  .jvmPlatform(scalaVersions = Seq(scala3Version), settings = forkedTests)
-  .jsPlatform(scalaVersions = Seq(scala3Version))
-  .nativePlatform(scalaVersions = Seq(scala3Version), settings = nativeRelease ++ nativeTests)
+  .jvmPlatform(scalaVersions = Seq(scala3Version), settings = forkedTests ++ apiDocsOnly)
+  .jsPlatform(scalaVersions = Seq(scala3Version), settings = emptyJavadoc)
+  .nativePlatform(scalaVersions = Seq(scala3Version), settings = nativeRelease ++ nativeTests ++ emptyJavadoc)
+
+// The certificates of the solver's unsat answers, and their CPC proofs: subprojects `certificates` (JVM),
+// `certificatesJS` and `certificatesNative`. Out of `vik`, so that the solver alone links without them.
+lazy val certificates = projectMatrix
+  .in(file("certificates"))
+  .dependsOn(vik)
+  .settings(
+    name := "vik-certificates",
+    description := "Certificates of VIK's unsat answers, checked in Lean, and their CPC proofs",
+    libraryDependencies += "org.scalameta" %% "munit" % "1.3.6" % Test
+  )
+  .jvmPlatform(scalaVersions = Seq(scala3Version), settings = forkedTests ++ apiDocsOnly)
+  .jsPlatform(scalaVersions = Seq(scala3Version), settings = emptyJavadoc)
+  .nativePlatform(scalaVersions = Seq(scala3Version), settings = nativeTests ++ emptyJavadoc)
 
 // SMT-LIB 2 scripts: subprojects `smtlib` (JVM) and `smt2JS`.
 lazy val smtlib = projectMatrix
   .in(file("smtlib"))
   .settings(
-    name := "smtlib",
+    name := "vik-smtlib",
     description := "SMT-LIB 2 as written: trees, parser, printer",
     libraryDependencies += "org.scalameta" %% "munit" % "1.3.6" % Test
   )
-  .jvmPlatform(scalaVersions = Seq(scala3Version), settings = forkedTests)
-  .jsPlatform(scalaVersions = Seq(scala3Version))
-  .nativePlatform(scalaVersions = Seq(scala3Version), settings = nativeTests)
+  .jvmPlatform(scalaVersions = Seq(scala3Version), settings = forkedTests ++ apiDocsOnly)
+  .jsPlatform(scalaVersions = Seq(scala3Version), settings = emptyJavadoc)
+  .nativePlatform(scalaVersions = Seq(scala3Version), settings = nativeTests ++ emptyJavadoc)
 
 lazy val runtimeClasspath = taskKey[String]("The runtime classpath, colon-separated, as real paths")
 
@@ -148,11 +173,11 @@ lazy val graal = project
   .settings(
     name := "graal",
     publish / skip := true,
-    Compile / mainClass := Some("io.bovel.vik.run"),
+    Compile / mainClass := Some("ch.epfl.lara.vik.run"),
     // Every suite the JVM runs, in a native image of their own (`graal/nativeImageTest`, then
     // `graal/nativeImageTestRun`): what the binary answers, not only that it starts. The image carries no
     // test framework, so `Suites.scala` is generated from what sbt discovers and the runner walks it.
-    Test / mainClass := Some("io.bovel.vik.graal.TestMain"),
+    Test / mainClass := Some("ch.epfl.lara.vik.graal.TestMain"),
     Test / sourceGenerators += Def.taskDyn {
       val out = (Test / sourceManaged).value / "Suites.scala"
       val discovered = Def.task {
@@ -162,7 +187,7 @@ lazy val graal = project
         val names = discovered.value
         IO.write(
           out,
-          s"""package io.bovel.vik.graal
+          s"""package ch.epfl.lara.vik.graal
              |
              |/** Every suite sbt discovers in the modules the image carries, generated by the build
              |  * (`graal / Test / sourceGenerators`): the image has no test framework to find them, and a
@@ -188,17 +213,37 @@ lazy val jvmSuites = Seq[ProjectReference](
   lia.jvm(scala3Version),
   smtlib.jvm(scala3Version),
   vikJVM,
+  certificates.jvm(scala3Version),
   smtlibutils
 )
 
 // The corpus on disk and its importer, and the tests that play it (JVM only): forked with a fixed
 // heap, the same memory budget on every machine.
 lazy val smtlibutils = (project in file("smtlibutils"))
-  .dependsOn(vikJVM, vikJVM % "test->test")
+  .dependsOn(vikJVM, vikJVM % "test->test", certificates.jvm(scala3Version) % Test)
   .settings(
     name := "smtlibutils",
     publish / skip := true, // corpus tooling and tests, not a library
-    libraryDependencies += "org.scalameta" %% "munit" % "1.3.6" % Test
+    libraryDependencies += "org.scalameta" %% "munit" % "1.3.6" % Test,
+    // The tools run in a JVM of their own, from the repository's root like the unforked ones: `ignorestamp`
+    // runs four files at a time, each used to the tests' 2 GB.
+    run / fork := true,
+    run / baseDirectory := (ThisBuild / baseDirectory).value,
+    run / javaOptions += "-Xmx8g"
+  )
+  .settings(forkedTests *)
+
+// What consumes Vik's proofs (JVM only): the driver that writes a certificate as Lean files for `proofs/lean`
+// to check, and the tool that writes those of a corpus (`proofs/runMain ch.epfl.lara.vik.proofs.LeanCorpus`).
+lazy val proofs = (project in file("proofs"))
+  .dependsOn(certificates.jvm(scala3Version))
+  .settings(
+    name := "proofs",
+    publish / skip := true,
+    libraryDependencies += "org.scalameta" %% "munit" % "1.3.6" % Test,
+    run / fork := true,
+    run / baseDirectory := (ThisBuild / baseDirectory).value,
+    run / javaOptions += "-Xmx8g"
   )
   .settings(forkedTests *)
 
@@ -256,6 +301,7 @@ lazy val bench = project
     cdclt.jvm(scala3Version),
     lia.jvm(scala3Version),
     vik.jvm(scala3Version),
+    certificates.jvm(scala3Version),
     smtlib.jvm(scala3Version)
   )
   .settings(
@@ -294,6 +340,7 @@ lazy val cdcltJS = cdclt.js(scala3Version)
 lazy val liaJS = lia.js(scala3Version)
 lazy val vikJS = vik.js(scala3Version)
 lazy val smt2JS = smtlib.js(scala3Version)
+lazy val certificatesJS = certificates.js(scala3Version)
 egraphJS / scalaJSLinkerConfig ~=
   { _.withESFeatures(_.withUseWebAssembly(true).withESVersion(ESVersion.ES2022)).withModuleKind(ModuleKind.ESModule) }
 cdcltJS / scalaJSLinkerConfig ~=
@@ -303,6 +350,8 @@ liaJS / scalaJSLinkerConfig ~=
 vikJS / scalaJSLinkerConfig ~=
   { _.withESFeatures(_.withUseWebAssembly(true).withESVersion(ESVersion.ES2022)).withModuleKind(ModuleKind.ESModule) }
 smt2JS / scalaJSLinkerConfig ~=
+  { _.withESFeatures(_.withUseWebAssembly(true).withESVersion(ESVersion.ES2022)).withModuleKind(ModuleKind.ESModule) }
+certificatesJS / scalaJSLinkerConfig ~=
   { _.withESFeatures(_.withUseWebAssembly(true).withESVersion(ESVersion.ES2022)).withModuleKind(ModuleKind.ESModule) }
 
 // Scala Native: the same sources again, with a `Native` suffix (clang: on the path, or `LLVM_BIN`).
@@ -315,40 +364,54 @@ addCommandAlias("site", "docsAssets; unidoc")
 
 // The test suites by platform, one CI job each: the six modules on the JVM with the corpus, then the same six on
 // Scala.js (Node.js, the WebAssembly backend) and on Scala Native (clang). `sbt test` at the root is the JVM rows.
-addCommandAlias("testJVM", "egraph/test; cdclt/test; lia/test; vik/test; smtlib/test; smtlibutils/test")
-addCommandAlias("testJS", "egraphJS/test; cdcltJS/test; liaJS/test; vikJS/test; smtlibJS/test")
+addCommandAlias(
+  "testJVM",
+  "egraph/test; cdclt/test; lia/test; vik/test; certificates/test; smtlib/test; smtlibutils/test; proofs/test"
+)
+addCommandAlias("testJS", "egraphJS/test; cdcltJS/test; liaJS/test; vikJS/test; certificatesJS/test; smtlibJS/test")
 addCommandAlias(
   "testNative",
-  "egraphNative/test; cdcltNative/test; liaNative/test; vikNative/test; smtlibNative/test"
+  "egraphNative/test; cdcltNative/test; liaNative/test; vikNative/test; certificatesNative/test; smtlibNative/test"
 )
 
 // The same three, compiled and not run: the CI compiles in one step and runs in the next, so a red job
 // says which of the two it was, and how long each took.
 addCommandAlias(
   "compileJVM",
-  "egraph/Test/compile; cdclt/Test/compile; lia/Test/compile; vik/Test/compile; smtlib/Test/compile; " +
-    "smtlibutils/Test/compile"
+  "egraph/Test/compile; cdclt/Test/compile; lia/Test/compile; vik/Test/compile; certificates/Test/compile; smtlib/Test/compile; " +
+    "smtlibutils/Test/compile; proofs/Test/compile"
 )
 addCommandAlias(
   "compileJS",
-  "egraphJS/Test/compile; cdcltJS/Test/compile; liaJS/Test/compile; vikJS/Test/compile; smtlibJS/Test/compile"
+  "egraphJS/Test/compile; cdcltJS/Test/compile; liaJS/Test/compile; vikJS/Test/compile; certificatesJS/Test/compile; smtlibJS/Test/compile"
 )
 addCommandAlias(
   "compileNative",
   "egraphNative/Test/compile; cdcltNative/Test/compile; liaNative/Test/compile; vikNative/Test/compile; " +
-    "smtlibNative/Test/compile"
+    "certificatesNative/Test/compile; smtlibNative/Test/compile"
 )
 
-// Formatting, every project: the root aggregates the five modules' JVM rows only (their JS and Native rows share
+// The six modules' eighteen rows, signed and staged for the Central Portal (`sonaRelease` then sends them, see
+// .github/workflows/release.yml). The root aggregates the JVM rows only, so `publishSigned` would miss the
+// Scala.js and Scala Native ones.
+addCommandAlias(
+  "publishSignedAll",
+  "all egraph/publishSigned cdclt/publishSigned lia/publishSigned smtlib/publishSigned vik/publishSigned certificates/publishSigned " +
+    "egraphJS/publishSigned cdcltJS/publishSigned liaJS/publishSigned smtlibJS/publishSigned vikJS/publishSigned certificatesJS/publishSigned " +
+    "egraphNative/publishSigned cdcltNative/publishSigned liaNative/publishSigned smtlibNative/publishSigned " +
+    "vikNative/publishSigned certificatesNative/publishSigned"
+)
+
+// Formatting, every project: the root aggregates the six modules' JVM rows only (their JS and Native rows share
 // the sources), so the projects outside it are named. `formatCheckAll` is CI's format job.
 addCommandAlias(
   "formatAll",
-  "scalafmtAll; scalafmtSbt; bench/scalafmtAll; smtlibutils/scalafmtAll; playground/scalafmtAll; " +
+  "scalafmtAll; scalafmtSbt; bench/scalafmtAll; smtlibutils/scalafmtAll; proofs/scalafmtAll; playground/scalafmtAll; " +
     "docsPlayground/scalafmtAll; graal/scalafmtAll"
 )
 addCommandAlias(
   "formatCheckAll",
-  "scalafmtCheckAll; scalafmtSbtCheck; bench/scalafmtCheckAll; smtlibutils/scalafmtCheckAll; " +
+  "scalafmtCheckAll; scalafmtSbtCheck; bench/scalafmtCheckAll; smtlibutils/scalafmtCheckAll; proofs/scalafmtCheckAll; " +
     "playground/scalafmtCheckAll; docsPlayground/scalafmtCheckAll; graal/scalafmtCheckAll"
 )
 
@@ -359,6 +422,7 @@ lazy val root = (project in file("."))
     cdclt.jvm(scala3Version),
     lia.jvm(scala3Version),
     vik.jvm(scala3Version),
+    certificates.jvm(scala3Version),
     smtlib.jvm(scala3Version)
   )
   .settings(
@@ -369,6 +433,7 @@ lazy val root = (project in file("."))
       cdclt.jvm(scala3Version),
       lia.jvm(scala3Version),
       vik.jvm(scala3Version),
+      certificates.jvm(scala3Version),
       smtlib.jvm(scala3Version)
     ),
     ScalaUnidoc / unidoc / target := file("target/unidoc"),
@@ -395,7 +460,7 @@ lazy val root = (project in file("."))
       "-Yapi-subdirectory", // the guide at the root of the site, the API documentation under `api/`
       "-project-version",
       version.value,
-      "-source-links:github://mbovel/vik/main",
-      "-social-links:github::https://github.com/mbovel/vik"
+      "-source-links:github://epfl-lara/vik/main",
+      "-social-links:github::https://github.com/epfl-lara/vik"
     )
   )

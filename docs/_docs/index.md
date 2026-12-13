@@ -1,70 +1,134 @@
 ---
-title: Introduction
+title: Getting started
 extraJS:
   - js/snippets.js
 extraCSS:
   - css/site.css
 ---
 
-# Introduction
+# Getting started
 
-An SMT solver in Scala 3, small enough to read: equality with uninterpreted functions, linear integer
-arithmetic over integers and reals, algebraic datatypes, arrays, and bit-vectors as integers, in about
-6500 lines of solver. It runs on the JVM, in the browser and as a native binary, and it is meant to be
-embedded — as a library, in the process of the tool that asks the questions.
+VIK is a small and reasonably fast SMT solver for quantifier-free formulas, written in Scala 3.
 
-The snippets of this site are solved here, in your browser: press the **play button** in the corner of a block. They are
-editable, so change one and run it again.
+It runs on the JVM, in the browser and as a native binary.
 
-```smt2
-(declare-fun f (Int) Int)
-(declare-const x Int)
-(assert (= (f x) 1))
-(assert (not (= (f (+ x 0)) 1)))
-(check-sat)
+## Command line
+
+VIK runs [SMT-LIB 2](https://smt-lib.org) scripts. With [Scala](https://www.scala-lang.org/download/) 3.6 or later installed, the following command downloads VIK and runs it on `problem.smt2`:
+
+```sh
+scala run -S 3.10 --dep ch.epfl.lara:vik_3:0.1.0 -- problem.smt2
 ```
 
-## Where to go
+For example, if `problem.smt2` contains this script:
 
-- [Getting started](getting-started.md): the command line, and the Scala API.
+```smt2
+(declare-const x Int)
+(declare-const y Int)
+(assert (< 0 x y))
+(assert (= (+ x y) 10))
+(check-sat)
+(get-model)
+```
+
+then the command prints `sat` and a model:
+
+```text
+sat
+((define-fun x () Int 4) (define-fun y () Int 6))
+```
+
+<aside class="info"><span class="icon"></span><span>The snippets of this site run in your browser: press the <strong>play button</strong> in the corner of a block. You can also edit a snippet and run it again.</span></aside>
+
+## Scala API
+
+VIK can also be used as a library from Scala.
+
+### Installation
+
+VIK is published as `ch.epfl.lara::vik` for the JVM, Scala.js and Scala Native. It needs Scala 3.10 or later.
+
+With [Scala CLI](https://scala-cli.virtuslab.org), at the top of a source file:
+
+```scala
+//> using dep ch.epfl.lara::vik:0.1.0
+```
+
+With [sbt](https://www.scala-sbt.org), in `build.sbt`:
+
+```scala
+libraryDependencies += "ch.epfl.lara" %% "vik" % "0.1.0"
+```
+
+With [Mill](https://mill-build.org), in a module of `build.mill`:
+
+```scala
+def mvnDeps = Seq(mvn"ch.epfl.lara::vik:0.1.0")
+```
+
+On Scala.js and Scala Native, the coordinates take one more separator: `ch.epfl.lara::vik::0.1.0` with Scala CLI and Mill, `%%%` with sbt.
+
+### Solver
+
+A `Solver` takes terms and formulas built in Scala:
+
+```scala
+import ch.epfl.lara.vik.{Solver, Sort, Term, <=, !==}
+import ch.epfl.lara.vik.Term.{App, Const}
+
+val solver = Solver()
+solver.declare("f", List(Sort.Int), Sort.Int)
+solver.declare("x", Nil, Sort.Int)
+solver.declare("y", Nil, Sort.Int)
+
+val (x, y) = (Const("x"), Const("y"))
+def f(t: Term) = App(Const("f"), List(t))
+
+solver.assert(x <= y)
+solver.assert(y <= x)
+solver.assert(f(x) !== f(y))
+println(solver.solve()) // Unsat
+```
+
+### Session
+
+A `Session` takes SMT-LIB text, piece by piece, and keeps one solver across the pieces:
+
+```scala
+import ch.epfl.lara.vik.Session
+
+val session = Session()
+session.run("(declare-fun f (Int) Int) (declare-const x Int) (declare-const y Int)")
+session.assert("(and (<= x y) (<= y x))")
+session.assert("(not (= (f x) (f y)))")
+println(session.checkSat()) // Some(false): unsat
+```
+
+## Theories
+
+VIK decides the following theories, and supports their combinations:
+
+- [First-order logic](theories/first-order-logic.md)
+- [Uninterpreted functions](theories/uninterpreted-functions.md)
+- [Datatypes](theories/datatypes.md)
+- [Integer arithmetic](theories/integers.md)
+- [Real arithmetic](theories/reals.md)
+- [Bit-vectors](theories/bit-vectors.md)
+- [Arrays](theories/arrays.md)
+
+## Components
+
+Each component is a module usable on its own:
+
+- [E-graph](components/egraph.md)
+- [CDCL(T) solver](components/cdclt.md)
+- [LIA solver](components/lia.md)
+- [SMT-LIB 2 parser and printer](components/smtlib.md)
+- [Solver](components/vik.md)
+
+## Where to go next
+
+- [Tour](tour.md): each theory on an example, then incremental use, models and cores, and budgets.
+- [Non-features](non-features.md): what VIK does not do, and what happens when a script asks for it.
 - [Evaluation](evaluation.md): what it costs, warm and cold, against z3, cvc5, princess and SMTInterpol.
-- The [API documentation](api/index.html) of the five modules, and the
-  [repository](https://github.com/mbovel/vik).
-
-## The theories
-
-Each page says what you can write, how it is solved, and first of all whether VIK decides it.
-
-| Theory | Decision procedure |
-|---|---|
-| [First-order logic](theories/first-order-logic.md) | Yes. |
-| [Uninterpreted functions](theories/uninterpreted-functions.md) | Yes. |
-| [Sorts](theories/sorts.md) | Yes: datatypes by their rules in the e-graph; a sort parameter as the theory of each instance, polymorphism being compiled away. |
-| [Integer arithmetic](theories/integers.md) | Yes: branch and bound inside the small-model box. |
-| [Real arithmetic](theories/reals.md) | Yes. |
-| [Bit-vectors](theories/bit-vectors.md) | Yes, lowered to integers. |
-| [Arrays](theories/arrays.md) | Yes. |
-
-## The components
-
-Each component is a module usable on its own. Lines are `wc -l` over its `src/main/scala`.
-
-| Component | Lines | What it is |
-|---|---|---|
-| [The e-graph](components/egraph.md) | 743 | Congruence closure with backtracking, explanations, disequalities and rules. |
-| [The CDCL(T) solver](components/cdclt.md) | 592 | A CDCL SAT solver with a theory interface. |
-| [The LIA solver](components/lia.md) | 1079 | A simplex over the integers with branch and bound. |
-| [The language](components/smtlib.md) | 1578 | SMT-LIB 2 as written: the reader, sorts, terms, formulas, in and out. |
-| [The solver](components/vik.md) | 4002 | The solver's trees and their lowering, the simplifier, the encoder, the theories, the solver and the session. |
-
-## What it is for
-
-A verification tool asks many small questions, and pays for each of them: printing a script, starting a
-process, parsing the answer. VIK is written to be called instead — `solve()` on a solver you keep, with
-`push` and `pop` around the parts that change. Being small matters twice: it is possible to read the whole
-thing before trusting it, and every part of it is a library of its own, so a tool that only needs congruence
-closure or a simplex can take that and nothing else.
-
-The trade is stated plainly on the [evaluation](evaluation.md) page: on the instances a verifier produces,
-VIK is in the same range as the established solvers; on the hard instances of the competition it is not, and
-it is not meant to be.
+- The [API documentation](api/index.html) of the five modules, and the [repository](https://github.com/epfl-lara/vik).

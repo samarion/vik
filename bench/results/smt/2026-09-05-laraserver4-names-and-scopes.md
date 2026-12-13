@@ -1,7 +1,7 @@
 # Names and scopes in the front end, 2026-09-05, laraserver4
 
-Two soundness bugs in the front end ([issue 10](https://github.com/mbovel/vik/issues/10),
-[issue 11](https://github.com/mbovel/vik/issues/11)): a `define-fun` body was expanded in the caller's
+Two soundness bugs in the front end ([issue 10](https://github.com/epfl-lara/vik/issues/10),
+[issue 11](https://github.com/epfl-lara/vik/issues/11)): a `define-fun` body was expanded in the caller's
 environment, so a global it read was captured by a caller's parameter of the same name; and a sort name
 holding a space was cut in two inside the function-sort strings, so a real-valued function over it was
 given an integer variable. Both answered unsat on satisfiable scripts.

@@ -6,7 +6,7 @@ large constant asserted after a check that pivoted nothing left the cached box t
 past it was pruned as none. Through the `lia` API, `3x − 2y = 1` with `x ≥ 10^40` after such a check
 answered `Unsat`; the audit of 2026-09-04 had found it by reading (seven agents), and no script-level
 witness triggered it, since the encoder's own pivots refresh the cache more often than not. It is
-`lia/src/test/scala/io/bovel/lia/SmallModelBoxTest.scala` now.
+`lia/src/test/scala/ch/epfl/lara/vik/lia/SmallModelBoxTest.scala` now.
 
 The fix keeps the cache and keys it on everything the box reads: the tableau version, the number of
 variables, and the largest bound constant ever asserted, which the box uses in place of the bounds in

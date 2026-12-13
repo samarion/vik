@@ -1,7 +1,7 @@
 # Reals separated by a strict bound, 2026-09-05, laraserver4
 
-Two soundness bugs read the reals as integers ([issue 7](https://github.com/mbovel/vik/issues/7),
-[issue 8](https://github.com/mbovel/vik/issues/8)): `distinct` was lowered as the integers' apartness, and
+Two soundness bugs read the reals as integers ([issue 7](https://github.com/epfl-lara/vik/issues/7),
+[issue 8](https://github.com/epfl-lara/vik/issues/8)): `distinct` was lowered as the integers' apartness, and
 the clause that decides a shared pair split at `c − 1`. Both forbid an open band of width one that the
 reals allow, and both answered `unsat` on satisfiable scripts. The fix gives each the strict bound the
 simplex already carries as a delta rational.

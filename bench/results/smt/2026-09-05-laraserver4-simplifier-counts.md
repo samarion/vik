@@ -4,7 +4,7 @@ The simplifier eliminates a constant defined by an equality when every occurrenc
 of assertions lies in the conjunction at hand. The occurrences were counted once, before any substitution,
 and a substitution moves occurrences into the conjunction: after `c := d`, the count of `d` there matched
 its stale total, `d` passed as local, and a conjunction of equalities was simplified to true while another
-assertion still mentioned `d`. A contradiction answered sat ([issue 12](https://github.com/mbovel/vik/issues/12)).
+assertion still mentioned `d`. A contradiction answered sat ([issue 12](https://github.com/epfl-lara/vik/issues/12)).
 The counts now move with every substitution, by the difference of the conjunction's counts before and after.
 
 More constants are eliminated than before, and one of them showed a gap in the model: a definition whose

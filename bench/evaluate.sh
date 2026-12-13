@@ -11,7 +11,7 @@
 # Without `warm` or `cold` both tables are measured, the cold one first. The other solvers are pinned, so
 # their columns outlive a change to VIK: a table shows each solver's newest run, and says below it which
 # version that was and when. `others` is due after a new version of a solver or of the JDK, a change to a
-# replay (bench/src/main/scala/io/bovel/bench/evaluation) or to the instances, and on another machine;
+# replay (bench/src/main/scala/ch/epfl/lara/vik/bench/evaluation) or to the instances, and on another machine;
 # `all` when the columns must come from the same hours, the machine being shared.
 #
 # Every single measurement lives under the ten-second budget: a warm operation
@@ -19,7 +19,7 @@
 # never run again, and shown as 🐢 in the table; a cold run is cut by
 # `timeout 10` (cold.sh) and shown the same way. The instances are
 # bench/evaluation-instances.txt, in the order of both tables; which solver
-# runs on which is in the suites (bench/src/main/scala/io/bovel/bench/evaluation).
+# runs on which is in the suites (bench/src/main/scala/ch/epfl/lara/vik/bench/evaluation).
 #
 # For a dry run: VIK_EVALUATION_RESULTS names another directory than bench/results/evaluation (regen reads
 # it too, and rewrites the page from it), VIK_EVALUATION_INSTANCES another list for the cold run and the
@@ -62,7 +62,7 @@ record() { # warm|cold, the results file
     { echo "the run is in $2, not in the history: bench/history.py $1 --into $R --run $RUN --vik $VIK --classpath … $2"; exit 1; }
 }
 
-# The suites of io.bovel.bench.evaluation, one JMH run: VikBench, the suites of the other solvers, or all
+# The suites of ch.epfl.lara.vik.bench.evaluation, one JMH run: VikBench, the suites of the other solvers, or all
 # of them; the forks and iterations are their annotations (3 forks, 3 warm-up and 3 measurement iterations).
 # -foe true: a failure ends the run, JMH's results file included. A fork the Budget watchdog halts
 # is one — the combo is on bench/timeouts.txt by then, so the next run passes it at once (the
@@ -72,9 +72,9 @@ record() { # warm|cold, the results file
 warm() {
   local suites
   case "$WHO" in
-    vik) suites="io.bovel.bench.evaluation.VikBench" ;;
-    others) suites="-e io.bovel.bench.evaluation.VikBench io.bovel.bench.evaluation.*" ;;
-    all) suites="io.bovel.bench.evaluation.*" ;;
+    vik) suites="ch.epfl.lara.vik.bench.evaluation.VikBench" ;;
+    others) suites="-e ch.epfl.lara.vik.bench.evaluation.VikBench ch.epfl.lara.vik.bench.evaluation.*" ;;
+    all) suites="ch.epfl.lara.vik.bench.evaluation.*" ;;
   esac
   local json="$PWD/$T/$RUN-$WHO-warm.json"
   local chain="bench/Jmh/run -foe true -rf json -rff $json $suites ${VIK_EVALUATION_JMH:-}"

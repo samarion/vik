@@ -2,7 +2,7 @@
 
 A signed division by an unknown divisor negated its quotient and remainder as `2^n − q`, which is `2^n`
 for a zero value, outside the range of the case constant: the definition was unsatisfiable and
-`(bvsdiv #b0001 #b1110)` answered unsat ([issue 9](https://github.com/mbovel/vik/issues/9)).
+`(bvsdiv #b0001 #b1110)` answered unsat ([issue 9](https://github.com/epfl-lara/vik/issues/9)).
 
 Two correct forms were measured on `QF_BV/smt-lib/2020-Weber__extensions` (three signed divisions,
 unsat), cold, one run each:

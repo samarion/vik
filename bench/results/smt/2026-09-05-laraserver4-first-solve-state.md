@@ -1,7 +1,7 @@
 # State decided at the first solve, 2026-09-05, laraserver4
 
-Two soundness bugs remembered a decision taken at the first `check-sat` ([issue 13](https://github.com/mbovel/vik/issues/13),
-[issue 14](https://github.com/mbovel/vik/issues/14)): whether the problem has array stores was a memoized
+Two soundness bugs remembered a decision taken at the first `check-sat` ([issue 13](https://github.com/epfl-lara/vik/issues/13),
+[issue 14](https://github.com/epfl-lara/vik/issues/14)): whether the problem has array stores was a memoized
 value, and a Boolean term was known as two-valued only once it reached the e-graph as an argument or the
 side of an equality. A store, or a Boolean argument, first seen at a later solve missed its axioms, and a
 contradiction answered sat.

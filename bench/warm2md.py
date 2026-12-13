@@ -114,7 +114,7 @@ for instance in (order_of if order_of is not None else list(by)):
     path, logic, incremental, status = corpus(instance + ".smt2")
     short = instance if len(instance) <= 20 else instance[:19] + "…"  # the link's title carries the full name
     label = short.replace("__", "__<wbr>")  # long names may wrap there, and only there
-    name = f'<a href="https://github.com/mbovel/vik/blob/main/{path}" title="{instance}">{label}</a>' if path else label
+    name = f'<a href="https://github.com/epfl-lara/vik/blob/main/{path}" title="{instance}">{label}</a>' if path else label
     print(f"<tr><td>{name}</td><td>{logic}</td><td>{incremental}</td><td>{status}</td>"
           + "".join(cells) + "</tr>")
 

@@ -18,6 +18,6 @@ files=$(grep -o '^corpus/[^ ]*' "$INSTANCES" | while read -r f; do
   grep -qxF "VikBench.text:$(basename "$f" .smt2)" bench/timeouts.txt || echo "$f"
 done | tr '\n' ' ')
 # shellcheck disable=SC2086
-java -XX:AOTCacheOutput=target/aot/vik.aot -cp "$CP" io.bovel.vik.run $files > /dev/null
+java -XX:AOTCacheOutput=target/aot/vik.aot -cp "$CP" ch.epfl.lara.vik.run $files > /dev/null
 echo "$CP" > target/aot/classpath.txt
 echo "trained target/aot/vik.aot ($(du -h target/aot/vik.aot | cut -f1)) on $(wc -w <<< "$files") instances"
