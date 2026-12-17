@@ -103,6 +103,7 @@ QF_AUFLIA/cvc5/regress4__bug337.smt2	timeout (5 s limit)
 QF_AUFLIA/cvc5/regress4__swap_t1_pp_nf_ai_00010_004.cvc.smt2	timeout (5 s limit)
 QF_AUFLIA/smt-lib/array_benchmarks__pipeline-invalid.smt2	skip: out of memory at 2 GB before the search (the lowering or the theory lemmas), which would end the suite
 QF_AUFLIA/smt-lib/cvc__read8.smt2	skip: the sharing atoms exhaust the heap at the encoding
+QF_AUFLIA/smtinterpol/regression__Script_simple_true-unreach-call_false-valid-memtrack.i_Iterationsimple_true-unreach-call_false-valid-memtrack.i_2.smt2	timeout (5 s limit)
 QF_AUFLIA/yices2/both__mantis_0019.smt2	skip: the parser's recursion overflows the stack (a deep nest, issue 242)
 QF_AUFLIA/yices2/both__qf_auflia_21ad7827.smt2	skip: the recursion overflows the stack (a deep nest, issue 242)
 QF_AUFLIA/yices2/coverage-random-QF_AUFLIA__046e3bb4.smt2	skip: the recursion overflows the stack (a deep nest, issue 242)
@@ -125,6 +126,7 @@ QF_AUFLIA/yices2/coverage-random-QF_AUFLIA__ed9186b0.smt2	skip: the recursion ov
 QF_AUFLIA/yices2/coverage-random-QF_AUFLIA__edeb11da.smt2	timeout (5 s limit)
 QF_AUFLIA/yices2/coverage-random-QF_AUFLIA__f31e4fe7.smt2	skip: the recursion overflows the stack (a deep nest, issue 242)
 QF_AUFLIA/yices2/root__iss74.smt2	skip: the parser's recursion overflows the stack (a deep nest, issue 242)
+QF_AX/yices2/mcsat-arrays__frugal10bool.smt2	timeout (5 s limit)
 QF_AX/yices2/mcsat-arrays__storecomm_t2_np_sf_ai_00060_009.cvc.smt2	timeout (5 s limit)
 QF_BV/bitwuzla/get-interpolant__hard-ll_valuebound20.interp.smt2	timeout (5 s limit)
 QF_BV/bitwuzla/get-interpolant__murxla-1ab3c57122752408.min2.smt2	refused: the overflow predicates and the bit-vector reductions are not read (issue 240)

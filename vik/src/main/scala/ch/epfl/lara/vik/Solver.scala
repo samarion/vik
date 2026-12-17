@@ -904,17 +904,17 @@ private final class Encoder(
    *  a term `s` of the same sort, the clause `a ≠ s ∨ a(i) = s(i)` — an array
    *  equated with `s` is then read at the array's indices, where the lemmas of
    *  [[arrayLemmas]] say what `s` holds. Only for the pairs a candidate model
-   *  equates (see [[mergedReads]]), each once: the solver searches again with
-   *  them; for every pair at once over arrays of bit-vectors (below). Made for
-   *  every pair of an application and an operation of one sort, and for the
-   *  applications they made in turn, to a fixpoint, the lemmas were quadratic
-   *  in the reads and the operations, and their equalities between integers
-   *  each an atom of both theories: Inox's bags
-   *  (`smtlib3-bags__split-preserves-content`) made 40,000 of them, and one
-   *  `check-sat` ran past a minute. The equality `a = s` of a lemma gets no
-   *  extensionality witness (see [[assertExtensionality]]): a witness would
-   *  make an application, the application a lemma, the lemma an equality,
-   *  without end.
+   *  equates (see [[mergedReads]]), each once, when the problem has a constant
+   *  array or a map: the solver searches again with them. Made for every pair
+   *  of an application and an operation of one sort, and for the applications
+   *  they made in turn, to a fixpoint, the lemmas are quadratic in the reads
+   *  and the operations, and their equalities between integers each an atom of
+   *  both theories: Inox's bags (`smtlib3-bags__split-preserves-content`) made
+   *  40,000 of them, and one `check-sat` ran past a minute. A problem with
+   *  stores alone keeps them all at once (below). The equality `a = s` of a
+   *  lemma gets no extensionality witness (see [[assertExtensionality]]): a
+   *  witness would make an application, the application a lemma, the lemma an
+   *  equality, without end.
    */
   private val applicationsDone = scala.collection.mutable.HashSet.empty[(Term.App, Term)]
   private val equatedApplications = ArrayBuffer.empty[(Term, Term)]
@@ -933,17 +933,16 @@ private final class Encoder(
       step()
       lemma(a, s)
     pendingApplications = Nil
-    // Arrays of bit-vectors get every lemma at once, to a fixpoint, as all arrays did before: each a pair of
-    // bounded integers, the equalities of the lemmas are the splits the search makes on them, and without them
-    // the arithmetic searches its ranges itself. Made one candidate at a time, `wchains002se` went from 1.5 s
-    // to over 30 s in the branch and bound of the final checks, `coverage-random-QF_AUFBV__d7570b15` from 7 s
-    // to over a minute.
-    val eager = arrayOperations.filter(s => applied(sortOf(s), 1).isInstanceOf[Sort.IntRange])
-    var more = eager.nonEmpty
+    // Without a constant array or a map, every lemma at once, to a fixpoint. The store chains of the
+    // bit-vector benchmarks need them: over bit-vectors lowered to bounded integers, the equalities of the
+    // lemmas are the splits the search makes, and without them the arithmetic refutes candidate after
+    // candidate bit by bit. Made one candidate at a time, `wchains002se` went from 1.5 s to over 30 s,
+    // `coverage-random-QF_AUFBV__d7570b15` from 7 s to over a minute.
+    var more = !lazyApplications
     while more do
       more = false
-      val stores = eager.toList
-      val apps = terms.iterator.collect { case a: Term.App => a }.toList
+      val stores = arrayOperations.toList
+      val apps = if stores.isEmpty then Nil else terms.iterator.collect { case a: Term.App => a }.toList
       for s <- stores; a <- apps do
         step()
         if applicable(a, s) && done.add((a, s)) then
@@ -958,6 +957,11 @@ private final class Encoder(
         noteInts(b)
         changed = true
 
+  /** Whether the application lemmas wait for a candidate that needs them (see
+   *  [[applicationLemmas]]).
+   */
+  private def lazyApplications: Boolean = constTerms.nonEmpty || mapTerms.nonEmpty
+
   /** The applications `a(i)` whose array the e-graph has equal to a store, a
    *  constant array or a map `s` without its lemma (see [[applicationLemmas]]),
    *  in a candidate model: they are kept for the next round of lemmas, and
@@ -965,7 +969,7 @@ private final class Encoder(
    *  was never read at `i`, and what it holds there is unknown.
    */
   private def mergedReads(): Boolean =
-    if arrayOperations.nonEmpty then
+    if lazyApplications then
       val byClass = HashMap.empty[EClassId, List[Term]]
       for s <- arrayOperations do
         val c = eg.find(classes(s))
