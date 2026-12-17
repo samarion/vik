@@ -559,6 +559,9 @@ final class Solver(val simplify: Boolean = true, val proofs: Boolean = false):
     val assumed = ArrayBuffer.from(selectors)
     assumed ++= activations.map(_._2)
     e.solve(assumed, keepGoing) match
+      // A `sat` that equates arrays with a store, a constant array or a map they were never read through: searched
+      // again with those reads (see `Encoder.applicationLemmas`).
+      case cdclt.Solver.Result.Sat(_) if e.applicationsMissing => decide(keepGoing)
       // A `sat` found before the datatype terms had their fields of a finite sort: searched again with them.
       case cdclt.Solver.Result.Sat(_) if e.boundFields() => decide(keepGoing)
       // A `sat` whose model needs two arrays or two fields equated or apart that have no atom yet: searched
@@ -896,23 +899,46 @@ private final class Encoder(
       case Term.Linear(terms, c) => equalOrApart(slack(terms), -c)
       case difference => equalOrApart(intVar(difference), 0)
 
-  /** Applications of the arrays the search may equate with a store: for every
-   *  application `a(i)` of an array-sorted term and every store term `s` of the
-   *  same sort, the clause `a ≠ s ∨ a(i) = s(i)` — an array equated with a
-   *  store is then read at the array's indices, where the read-over-write
-   *  lemmas of [[arrayLemmas]] say what the store holds; repeated for the
-   *  applications this makes, to a fixpoint (finite: so are the stores and the
-   *  indices). The equality `a = s` of a lemma gets no extensionality witness
-   *  (see [[assertExtensionality]]): a witness would make an application, the
-   *  application a lemma, the lemma an equality, without end.
+  /** Applications of the arrays the search equates with a store, a constant
+   *  array or a map: for an application `a(i)` of an array-sorted term and such
+   *  a term `s` of the same sort, the clause `a ≠ s ∨ a(i) = s(i)` — an array
+   *  equated with `s` is then read at the array's indices, where the lemmas of
+   *  [[arrayLemmas]] say what `s` holds. Only for the pairs a candidate model
+   *  equates (see [[mergedReads]]), each once, when the problem has a constant
+   *  array or a map: the solver searches again with them. Made for every pair
+   *  of an application and an operation of one sort, and for the applications
+   *  they made in turn, to a fixpoint, the lemmas are quadratic in the reads
+   *  and the operations, and their equalities between integers each an atom of
+   *  both theories: Inox's bags (`smtlib3-bags__split-preserves-content`) made
+   *  40,000 of them, and one `check-sat` ran past a minute. A problem with
+   *  stores alone keeps them all at once (below). The equality `a = s` of a
+   *  lemma gets no extensionality witness (see [[assertExtensionality]]): a
+   *  witness would make an application, the application a lemma, the lemma an
+   *  equality, without end.
    */
   private val applicationsDone = scala.collection.mutable.HashSet.empty[(Term.App, Term)]
   private val equatedApplications = ArrayBuffer.empty[(Term, Term)]
+  private var pendingApplications = List.empty[(Term.App, Term)]
 
   def applicationLemmas(): Unit = if anyStore() then
     val done = applicationsDone // across solves: the encoder persists, a lemma is emitted once
     val equated = equatedApplications
-    var more = true
+    def lemma(a: Term.App, s: Term): Unit =
+      val applied = Term.App(s, a.args)
+      equated += ((a, applied))
+      recordFunctionEqualities = false
+      emit(Array(lit(Formula.Eq(a.fun, s)).neg, lit(Formula.Eq(a, applied))), Encoder.Origin.Congruence)
+      recordFunctionEqualities = true
+    for (a, s) <- pendingApplications if done.add((a, s)) do
+      step()
+      lemma(a, s)
+    pendingApplications = Nil
+    // Without a constant array or a map, every lemma at once, to a fixpoint. The store chains of the
+    // bit-vector benchmarks need them: over bit-vectors lowered to bounded integers, the equalities of the
+    // lemmas are the splits the search makes, and without them the arithmetic refutes candidate after
+    // candidate bit by bit. Made one candidate at a time, `wchains002se` went from 1.5 s to over 30 s,
+    // `coverage-random-QF_AUFBV__d7570b15` from 7 s to over a minute.
+    var more = !lazyApplications
     while more do
       more = false
       val stores = arrayOperations.toList
@@ -921,11 +947,7 @@ private final class Encoder(
         step()
         if applicable(a, s) && done.add((a, s)) then
           more = true
-          val applied = Term.App(s, a.args)
-          equated += ((a, applied))
-          recordFunctionEqualities = false
-          emit(Array(lit(Formula.Eq(a.fun, s)).neg, lit(Formula.Eq(a, applied))), Encoder.Origin.Congruence)
-          recordFunctionEqualities = true
+          lemma(a, s)
     // An application equated with an integer term is one, and conversely (for the final check).
     var changed = true
     while changed do
@@ -934,6 +956,39 @@ private final class Encoder(
         noteInts(a)
         noteInts(b)
         changed = true
+
+  /** Whether the application lemmas wait for a candidate that needs them (see
+   *  [[applicationLemmas]]).
+   */
+  private def lazyApplications: Boolean = constTerms.nonEmpty || mapTerms.nonEmpty
+
+  /** The applications `a(i)` whose array the e-graph has equal to a store, a
+   *  constant array or a map `s` without its lemma (see [[applicationLemmas]]),
+   *  in a candidate model: they are kept for the next round of lemmas, and
+   *  whether there are any is the answer. The candidate is no model then: `s`
+   *  was never read at `i`, and what it holds there is unknown.
+   */
+  private def mergedReads(): Boolean =
+    if lazyApplications then
+      val byClass = HashMap.empty[EClassId, List[Term]]
+      for s <- arrayOperations do
+        val c = eg.find(classes(s))
+        byClass(c) = s :: byClass.getOrElse(c, Nil)
+      val found = List.newBuilder[(Term.App, Term)]
+      for case a @ Term.App(f, List(_)) <- terms do
+        step()
+        for
+          operations <- byClass.get(eg.find(classes(f)))
+          s <- operations
+          if applicable(a, s) && !applicationsDone((a, s))
+        do found += ((a, s))
+      pendingApplications = found.result()
+    pendingApplications.nonEmpty
+
+  /** Whether the last candidate model equated arrays whose application lemmas
+   *  are missing: the solver adds them and searches again.
+   */
+  def applicationsMissing: Boolean = pendingApplications.nonEmpty
 
   /** Whether `a` reads an array of the store's sort — the same sort, not an
    *  inner array of it — at one index.
@@ -2261,6 +2316,7 @@ private final class Encoder(
         try
           val candidate = sat.solve(assumed, keepGoing)
           candidate match
+            case cdclt.Solver.Result.Sat(_) if mergedReads() => () // the lemmas first, then the rest of the check
             case cdclt.Solver.Result.Sat(_) =>
               if sharedNumbers.nonEmpty then disagreements = arithmeticDisagreements()
               if disagreements.isEmpty then
