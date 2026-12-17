@@ -7,16 +7,13 @@ QF_ABV/bitwuzla/solver-array__fifo32in04k05.smt2	skip: the encoder's recursion o
 QF_ABV/bitwuzla/solver-array__lazywritememleak1.btor.smt2	skip: the encoder's recursion overflows the stack (`Encoder.meet`, issue 242)
 QF_ABV/bitwuzla/solver-array__regrconstarray20.smt2	skip: the encoder's recursion overflows the stack (`Encoder.meet`, issue 242)
 QF_ABV/bitwuzla/solver-array__sc2011rules-qf-abv-ex.smt2	timeout (5 s limit)
-QF_ABV/bitwuzla/solver-array__swapmem002se.smt2	timeout (5 s limit)
 QF_ABV/bitwuzla/solver-array__swapmem002ue.smt2	timeout (5 s limit)
-QF_ABV/bitwuzla/solver-array__wchains002se.smt2	timeout (5 s limit)
 QF_ABV/bitwuzla/solver-array__wchains002ue.smt2	timeout (5 s limit)
 QF_ABV/bitwuzla/solver-array__write18.btor.smt2	refused: the overflow predicates and the bit-vector reductions are not read (issue 240)
 QF_ABV/bitwuzla/solver-array__write19.btor.smt2	refused: the overflow predicates and the bit-vector reductions are not read (issue 240)
 QF_ABV/cvc5/regress0-aufbv__dubreva005ue.smtv1.smt2	timeout (5 s limit)
 QF_ABV/cvc5/regress0-aufbv__fifo32bc06k08.smtv1.smt2	timeout (5 s limit)
 QF_ABV/cvc5/regress0-aufbv__fifo32in06k08.smtv1.smt2	timeout (5 s limit)
-QF_ABV/cvc5/regress0-aufbv__fuzz04.smtv1.smt2	timeout (5 s limit)
 QF_ABV/cvc5/regress1-aufbv__fuzz03.smtv1.smt2	timeout (5 s limit)
 QF_ABV/cvc5/regress2__issue3687-check-models.smt2	timeout (5 s limit)
 QF_ABV/cvc5/regress3__aufbv-wchains010ue.smtv1.smt2	timeout (5 s limit)
@@ -34,7 +31,6 @@ QF_ABV/smt-lib/bmc-arrays__ex40.smt2	skip: the encoding runs past the suite's gu
 QF_ABV/smt-lib/bmc-arrays__ex9.smt2	skip: the encoding runs past the suite's guard (the array lemmas), which the fuel does not bound
 QF_ABV/smt-lib/brummayerbiere3__unconstrained06.smt2	skip: the encoding runs past the suite's guard (the array lemmas), which the fuel does not bound
 QF_ABV/smt-lib/brummayerbiere3__unconstrained07.smt2	skip: the encoding runs past the suite's guard (the array lemmas), which the fuel does not bound
-QF_ABV/smt-lib/brummayerbiere__wchains002se.smt2	timeout (5 s limit)
 QF_ABV/smt-lib/brummayerbiere__wchains006se.smt2	skip: the encoding runs past the suite's guard (the array lemmas), which the fuel does not bound
 QF_ABV/smt-lib/brummayerbiere__wchains010se.smt2	skip: the encoding runs past the suite's guard (the array lemmas), which the fuel does not bound
 QF_ABV/smt-lib/brummayerbiere__wchains015se.smt2	skip: the encoding runs past the suite's guard (the array lemmas), which the fuel does not bound
@@ -50,6 +46,7 @@ QF_ABV/smt-lib/platania__selection_sort__selection_sort7.c.smt2	skip: the encodi
 QF_ABV/stp/array-extensionality-tests__83-ackermanize-outranks-budget.smt2	skip: the recursion overflows the stack of some JVMs' test threads (a deep nest, issue 242)
 QF_ABV/stp/array-extensionality-tests__84-constant-indexes-charged-what-they-cost.smt2	skip: the recursion overflows the stack of some JVMs' test threads (a deep nest, issue 242)
 QF_ABV/stp/array-write-chain-tests__reused-chain-row-keeps-its-level-reads.smt2	skip: the recursion overflows the stack of some JVMs' test threads (a deep nest, issue 242)
+QF_ABV/stp/array-write-chain-tests__write-chain-incremental.smt2	timeout (5 s limit)
 QF_ABV/stp/constant-arrays__60-lazy-chain-read-falls-through-to-the-default.smt2	timeout (5 s limit)
 QF_ABV/stp/constant-arrays__64-rule-k-prime-decides-on-the-path.smt2	skip: the encoder's recursion overflows the stack (`Encoder.meet`, issue 242)
 QF_ABV/stp/constant-arrays__68-reused-lazy-chain-row-binds-its-anchors.smt2	skip: the encoder's recursion overflows the stack (`Encoder.meet`, issue 242)

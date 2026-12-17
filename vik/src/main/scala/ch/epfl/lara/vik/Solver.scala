@@ -905,10 +905,11 @@ private final class Encoder(
    *  equated with `s` is then read at the array's indices, where the lemmas of
    *  [[arrayLemmas]] say what `s` holds. Only for the pairs a candidate model
    *  equates (see [[mergedReads]]), each once: the solver searches again with
-   *  them. Made for every pair of an application and an operation of one sort,
-   *  and for the applications they made in turn, to a fixpoint, the lemmas were
-   *  quadratic in the reads and the operations, and their equalities between
-   *  integers each an atom of both theories: Inox's bags
+   *  them; for every pair at once over arrays of bit-vectors (below). Made for
+   *  every pair of an application and an operation of one sort, and for the
+   *  applications they made in turn, to a fixpoint, the lemmas were quadratic
+   *  in the reads and the operations, and their equalities between integers
+   *  each an atom of both theories: Inox's bags
    *  (`smtlib3-bags__split-preserves-content`) made 40,000 of them, and one
    *  `check-sat` ran past a minute. The equality `a = s` of a lemma gets no
    *  extensionality witness (see [[assertExtensionality]]): a witness would
@@ -922,14 +923,32 @@ private final class Encoder(
   def applicationLemmas(): Unit = if anyStore() then
     val done = applicationsDone // across solves: the encoder persists, a lemma is emitted once
     val equated = equatedApplications
-    for (a, s) <- pendingApplications if done.add((a, s)) do
-      step()
+    def lemma(a: Term.App, s: Term): Unit =
       val applied = Term.App(s, a.args)
       equated += ((a, applied))
       recordFunctionEqualities = false
       emit(Array(lit(Formula.Eq(a.fun, s)).neg, lit(Formula.Eq(a, applied))), Encoder.Origin.Congruence)
       recordFunctionEqualities = true
+    for (a, s) <- pendingApplications if done.add((a, s)) do
+      step()
+      lemma(a, s)
     pendingApplications = Nil
+    // Arrays of bit-vectors get every lemma at once, to a fixpoint, as all arrays did before: each a pair of
+    // bounded integers, the equalities of the lemmas are the splits the search makes on them, and without them
+    // the arithmetic searches its ranges itself. Made one candidate at a time, `wchains002se` went from 1.5 s
+    // to over 30 s in the branch and bound of the final checks, `coverage-random-QF_AUFBV__d7570b15` from 7 s
+    // to over a minute.
+    val eager = arrayOperations.filter(s => applied(sortOf(s), 1).isInstanceOf[Sort.IntRange])
+    var more = eager.nonEmpty
+    while more do
+      more = false
+      val stores = eager.toList
+      val apps = terms.iterator.collect { case a: Term.App => a }.toList
+      for s <- stores; a <- apps do
+        step()
+        if applicable(a, s) && done.add((a, s)) then
+          more = true
+          lemma(a, s)
     // An application equated with an integer term is one, and conversely (for the final check).
     var changed = true
     while changed do
